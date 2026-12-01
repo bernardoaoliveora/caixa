@@ -1,31 +1,33 @@
 # =============================================================================
-# .gitignore — Projeto React + Vite (Redesign Caixa de Autoatendimento - IHC)
+# .gitignore — Supermercado Horizonte PDV (React + Vite)
 # =============================================================================
 
-# Dependências
+# Dependências e gerenciadores de pacotes
 node_modules/
 .pnp
 .pnp.js
 .yarn/
+.pnpm-store/
 
-# Build de produção e cache do Vite
+# Artefatos de build de produção e caches temporários
 dist/
 dist-ssr/
 build/
+out/
 .vite/
+*.tsbuildinfo
 *.local
 
-# Variáveis de ambiente e segredos (NUNCA versionar)
+# Variáveis de ambiente, chaves e segredos (NUNCA versionar)
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-.env.*.local
+.env.*
+!.env.example
 *.pem
 *.key
+*.cert
+*.p12
 
-# Logs e diagnósticos
+# Logs e diagnósticos de execução
 logs/
 *.log
 npm-debug.log*
@@ -34,11 +36,16 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Cobertura de testes
+# Relatórios de cobertura e testes
 coverage/
 .nyc_output/
 
-# Editores, IDEs e configurações locais de agentes
+# Plataformas de deploy serverless/estático
+.vercel/
+.netlify/
+.firebase/
+
+# Editores, IDEs e diretórios locais de assistentes/agentes
 .vscode/*
 !.vscode/extensions.json
 .idea/
@@ -48,8 +55,11 @@ coverage/
 *.sln
 *.sw?
 .agents/
+.gemini/
+.claude/
+.cursor/
 
-# Arquivos temporários do Sistema Operacional
+# Arquivos temporários de Sistema Operacional
 .DS_Store
 Thumbs.db
 Desktop.ini

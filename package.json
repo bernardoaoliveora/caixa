@@ -1,17 +1,19 @@
 {
   "name": "caixa-autoatendimento-ihc",
   "private": true,
-  "version": "1.0.0",
-  "description": "Simulador web interativo de terminal de autoatendimento de supermercado com foco no cancelamento autônomo de produtos (Projeto Acadêmico de IHC).",
+  "version": "2.0.0",
+  "description": "Sistema PDV web minimalista de autoatendimento de supermercado com foco em cancelamento autônomo, acessibilidade e princípios de Interação Humano-Computador (IHC).",
   "keywords": [
     "ihc",
     "hci",
     "ux",
+    "pdv",
+    "pos",
     "self-checkout",
     "autoatendimento",
+    "accessibility",
     "react",
-    "vite",
-    "touchscreen"
+    "vite"
   ],
   "author": "bnwebstudio",
   "license": "MIT",
