@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
+  Store,
   Accessibility,
   Globe,
   HelpCircle,
@@ -57,7 +58,7 @@ export default function TerminalHeader({
         {/* Logotipo Discreto à Esquerda */}
         <div className="clean-brand">
           <div className="clean-brand__mark" aria-hidden="true">
-            <span className="clean-brand__horizon" />
+            <Store size={18} strokeWidth={2} />
           </div>
           <div className="clean-brand__text">
             <span className="clean-brand__name">Supermercado Horizonte</span>

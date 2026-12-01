@@ -161,22 +161,16 @@ button:focus-visible {
 }
 
 .clean-brand__mark {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   background-color: var(--primary-soft);
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  border: 1px solid var(--primary-border);
+  color: var(--primary-hover);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-.clean-brand__horizon {
-  width: 14px;
-  height: 6px;
-  border-top: 2.5px solid var(--primary);
-  border-radius: 50% 50% 0 0;
 }
 
 .clean-brand__text {
