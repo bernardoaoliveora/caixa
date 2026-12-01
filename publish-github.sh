@@ -1,24 +1,30 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Script de Publicação no GitHub (Bash / Git Bash)
+# Script de Publicação Segura no GitHub (Bash / Git Bash)
 # Repositório remoto: https://github.com/bernardoaoliveora/caixa.git
 # Usuário GitHub: bnwebstudio
 # =============================================================================
 
-set -e
+set -euo pipefail
 
+GITHUB_USER="bnwebstudio"
 REMOTE_URL="https://github.com/bernardoaoliveora/caixa.git"
 BRANCH="main"
 
-echo "==> Verificando repositório Git local..."
+echo "==> [1/4] Verificando repositório Git local..."
 if [ ! -d ".git" ]; then
   git init
 fi
 
-echo "==> Garantindo branch principal '$BRANCH'..."
+if [ -z "$(git config user.name || true)" ]; then
+  git config user.name "$GITHUB_USER"
+  git config user.email "${GITHUB_USER}@users.noreply.github.com"
+fi
+
+echo "==> [2/4] Garantindo branch principal '$BRANCH'..."
 git branch -M "$BRANCH"
 
-echo "==> Configurando repositório remoto 'origin' -> $REMOTE_URL"
+echo "==> [3/4] Vinculando repositório remoto 'origin' -> $REMOTE_URL"
 if git remote | grep -q "^origin$"; then
   git remote set-url origin "$REMOTE_URL"
 else
@@ -27,7 +33,7 @@ fi
 
 git remote -v
 
-echo "==> Enviando commits para o GitHub..."
+echo "==> [4/4] Publicando commits em origin/$BRANCH..."
 git push -u origin "$BRANCH"
 
 echo "==> Publicação concluída com sucesso!"
