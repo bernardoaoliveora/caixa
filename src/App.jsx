@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import TerminalHeader from './components/TerminalHeader';
 import ProductList from './components/ProductList';
-import CanceledHistory from './components/CanceledHistory';
-import CheckoutSummary from './components/CheckoutSummary';
+import CheckoutSummary, { BAG_UNIT_PRICE } from './components/CheckoutSummary';
 import PhysicalZones from './components/PhysicalZones';
 import {
   CancelSelectionModal,
@@ -10,6 +9,7 @@ import {
   CancelSuccessModal,
 } from './components/CancelModals';
 import {
+  CpfModal,
   AssistanceModal,
   PaymentModal,
   DemoGuideModal,
@@ -27,36 +27,43 @@ function getCurrentTimeStr() {
 }
 
 export default function App() {
-  // Produtos registrados atualmente na compra
+  // Produtos ativos na sacola
   const [cartItems, setCartItems] = useState(INITIAL_CART_ITEMS);
-  // Produto selecionado diretamente na lista (Opção A)
-  const [selectedInstanceId, setSelectedInstanceId] = useState(null);
-  // Histórico de produtos cancelados durante a compra (sem cobrança)
+  // Histórico de produtos cancelados (sem cobrança)
   const [canceledHistory, setCanceledHistory] = useState([]);
-  // Itens fisicamente depositados na bandeja "PRODUTOS CANCELADOS"
+  // Itens depositados fisicamente na bandeja de cancelados
   const [canceledTrayItems, setCanceledTrayItems] = useState([]);
-  // Item cancelado aguardando ser colocado fisicamente na bandeja
+  // Item aguardando devolução física na bandeja de cancelados
   const [pendingTrayItem, setPendingTrayItem] = useState(null);
 
-  // Estados dos modais do fluxo de cancelamento (apenas 1 modal ativo por vez para transição limpa)
+  // Opções complementares de PDV: Sacolas retornáveis e CPF na nota
+  const [bagCount, setBagCount] = useState(0);
+  const [cpf, setCpf] = useState('');
+  const [isCpfModalOpen, setIsCpfModalOpen] = useState(false);
+
+  // Acessibilidade, Idioma e Som
+  const [language, setLanguage] = useState('pt-BR');
+  const [largeFont, setLargeFont] = useState(false);
+  const [highContrast, setHighContrast] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+
+  // Modais de cancelamento (apenas um ativo por vez para transição limpa)
   const [isFixedCancelModalOpen, setIsFixedCancelModalOpen] = useState(false);
   const [confirmationTarget, setConfirmationTarget] = useState(null);
   const [justCanceledItem, setJustCanceledItem] = useState(null);
 
-  // Feedback visual quando tenta cancelar sem produtos registrados
+  // Avisos sutis e estado do leitor óptico
   const [emptyCancelFeedback, setEmptyCancelFeedback] = useState(false);
-
-  // Animação de leitura do scanner óptico
   const [scannerActive, setScannerActive] = useState(false);
   const [lastScannedId, setLastScannedId] = useState(null);
 
-  // Situações excepcionais e modais auxiliares
+  // Exceções, pagamento e guia IHC
   const [activeException, setActiveException] = useState(null);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isGuideModalOpen, setIsGuideModalOpen] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState(true);
 
-  const totalAmount = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const itemsTotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const totalAmount = itemsTotal + bagCount * BAG_UNIT_PRICE;
 
   const isAnyModalOpen = Boolean(
     isFixedCancelModalOpen ||
@@ -64,10 +71,10 @@ export default function App() {
       justCanceledItem ||
       activeException ||
       isPaymentModalOpen ||
-      isGuideModalOpen
+      isGuideModalOpen ||
+      isCpfModalOpen
   );
 
-  // Determina o status luminoso do terminal físico
   const terminalStatus = activeException
     ? 'assistance_needed'
     : pendingTrayItem
@@ -80,7 +87,7 @@ export default function App() {
     soundFX.enabled = next;
   };
 
-  // Registrar um produto (com suporte a adicionar 1, 2 ou 3 unidades para testar cancelamento parcial)
+  // Leitura / adição de produto pelo scanner simulado
   const handleScanProduct = (catalogProduct, quantityToAdd = 1) => {
     soundFX.playScanBeep();
     setScannerActive(true);
@@ -88,7 +95,7 @@ export default function App() {
 
     setTimeout(() => {
       setScannerActive(false);
-    }, 400);
+    }, 360);
 
     setCartItems((prev) => {
       const existingIndex = prev.findIndex((i) => i.productId === catalogProduct.id);
@@ -124,7 +131,17 @@ export default function App() {
     });
   };
 
-  // Opção B: Tocar no botão fixo "Cancelar produto"
+  // Botão '+' suave na linha do item
+  const handleIncrementItem = (cartItem) => {
+    soundFX.playScanBeep();
+    setCartItems((prev) =>
+      prev.map((i) =>
+        i.instanceId === cartItem.instanceId ? { ...i, quantity: i.quantity + 1 } : i
+      )
+    );
+  };
+
+  // Opção B: Botão "Cancelar produto" no painel direito
   const handleOpenFixedCancelModal = () => {
     if (cartItems.length === 0) {
       soundFX.playAlert();
@@ -132,11 +149,10 @@ export default function App() {
       return;
     }
     setEmptyCancelFeedback(false);
-    setSelectedInstanceId(null);
     setIsFixedCancelModalOpen(true);
   };
 
-  // Iniciar etapa de confirmação (tanto pela Opção A quanto pela Opção B)
+  // Iniciar etapa de confirmação (Opção A ou Opção B)
   const handleRequestCancelItem = (item, method, initialCancelQty = null) => {
     setIsFixedCancelModalOpen(false);
     setConfirmationTarget({
@@ -146,7 +162,7 @@ export default function App() {
     });
   };
 
-  // Botão "Voltar" na janela de Confirmação de Cancelamento
+  // Voltar antes da confirmação
   const handleBackFromConfirmation = () => {
     if (!confirmationTarget) return;
     const previousMethod = confirmationTarget.method;
@@ -156,7 +172,7 @@ export default function App() {
     }
   };
 
-  // Botão "Confirmar cancelamento" (suporta cancelamento parcial ex.: 2 de 3 unidades, ou total)
+  // Confirmar cancelamento parcial ou total
   const handleConfirmCancel = (itemToCancel, method, quantityToCancel = itemToCancel.quantity) => {
     soundFX.playCancelSuccess();
 
@@ -177,14 +193,12 @@ export default function App() {
       );
     });
 
-    setSelectedInstanceId(null);
-
     const canceledRecord = {
       ...itemToCancel,
       quantity: safeQtyToCancel,
       cancelId: `cancel-${Date.now()}`,
       canceledAt: getCurrentTimeStr(),
-      methodLabel: method === 'OptionA' ? 'Via Lista (Opção A)' : 'Via Botão Fixo (Opção B)',
+      methodLabel: method === 'OptionA' ? 'Via sacola' : 'Via botão cancelar',
     };
 
     setCanceledHistory((prev) => [canceledRecord, ...prev]);
@@ -193,7 +207,7 @@ export default function App() {
     setJustCanceledItem(canceledRecord);
   };
 
-  // Simular ação física: colocar o item removido na Bandeja de Produtos Cancelados
+  // Simular depósito físico na Bandeja de Produtos Cancelados
   const handlePlaceInTrayAndContinue = (canceledRecord) => {
     const target = canceledRecord || pendingTrayItem;
     if (target) {
@@ -206,18 +220,18 @@ export default function App() {
     setJustCanceledItem(null);
   };
 
-  // Simular exceção: Consumidor não colocou o item na bandeja de cancelados (Divergência de peso)
+  // Exceções assistidas por funcionário
   const handleSimulateForgotTray = (canceledRecord) => {
     soundFX.playAlert();
     setJustCanceledItem(null);
     setActiveException({
       type: 'weight_discrepancy',
-      title: 'Divergência de Peso Detectada na Balança',
-      reason: `O item cancelado (${
-        canceledRecord ? `${canceledRecord.quantity}x ${canceledRecord.name}` : 'Item removido'
-      }) não foi identificado na Bandeja de Produtos Cancelados.`,
+      title: 'Divergência de peso na balança',
+      reason: `${
+        canceledRecord ? `${canceledRecord.quantity}x ${canceledRecord.shortName}` : 'Item removido'
+      } ainda consta na sacola`,
       description:
-        'Para prosseguir com segurança, retire o item cancelado da área de ensacamento e coloque-o na Bandeja de Produtos Cancelados, ou aguarde a conferência do funcionário.',
+        'Para prosseguir, retire o produto cancelado da sacola e coloque-o na Bandeja de Cancelados, ou aguarde o atendente.',
     });
   };
 
@@ -225,11 +239,10 @@ export default function App() {
     soundFX.playAlert();
     setActiveException({
       type: 'weight_discrepancy',
-      title: 'Divergência de Peso na Área de Ensacamento',
-      reason:
-        'O peso aferido na balança de ensacamento difere do peso esperado para os itens ativos da compra.',
+      title: 'Conferência de peso necessária',
+      reason: 'Peso na área de ensacamento diferente do esperado',
       description:
-        'Verifique se algum item cancelado permaneceu na sacola em vez de ser depositado na Bandeja de Produtos Cancelados.',
+        'Verifique se todos os itens lidos estão na área de ensacamento e se itens cancelados foram movidos para a bandeja ao lado.',
     });
   };
 
@@ -237,11 +250,10 @@ export default function App() {
     soundFX.playAlert();
     setActiveException({
       type: 'security_block',
-      title: 'Bloqueio Preventivo de Segurança — Conferência do Funcionário',
-      reason:
-        'Múltiplos cancelamentos realizados ou item sujeito à validação visual de autoatendimento.',
+      title: 'Validação rápida do atendente',
+      reason: 'Limite preventivo de cancelamentos autônomos atingido',
       description:
-        'Sua compra está preservada! Um funcionário foi chamado automaticamente para validar a Bandeja de Produtos Cancelados e liberar o terminal.',
+        'Um atendente já foi chamado para validar os itens da Bandeja de Cancelados e liberar o terminal.',
     });
   };
 
@@ -249,10 +261,10 @@ export default function App() {
     soundFX.playAlert();
     setActiveException({
       type: 'attendant_requested',
-      title: 'Assistência de Funcionário Solicitada',
-      reason: 'Você acionou o botão de ajuda no terminal de autoatendimento.',
+      title: 'Atendente solicitado',
+      reason: 'Chamado iniciado pelo cliente no Caixa 04',
       description:
-        'A luz indicadora do Caixa 04 foi acesa. Um funcionário chegará em instantes para auxiliar você.',
+        'A luz de auxílio deste terminal foi acesa. Um colaborador chegará em instantes.',
     });
   };
 
@@ -269,10 +281,11 @@ export default function App() {
 
   const handleResetDemo = () => {
     setCartItems(INITIAL_CART_ITEMS);
-    setSelectedInstanceId(null);
     setCanceledHistory([]);
     setCanceledTrayItems([]);
     setPendingTrayItem(null);
+    setBagCount(0);
+    setCpf('');
     setConfirmationTarget(null);
     setJustCanceledItem(null);
     setActiveException(null);
@@ -282,10 +295,11 @@ export default function App() {
 
   const handleStartEmpty = () => {
     setCartItems([]);
-    setSelectedInstanceId(null);
     setCanceledHistory([]);
     setCanceledTrayItems([]);
     setPendingTrayItem(null);
+    setBagCount(0);
+    setCpf('');
     setConfirmationTarget(null);
     setJustCanceledItem(null);
     setActiveException(null);
@@ -293,13 +307,28 @@ export default function App() {
     setIsPaymentModalOpen(false);
   };
 
+  const shellClasses = [
+    'pos-app',
+    largeFont ? 'pos-app--large-font' : '',
+    highContrast ? 'pos-app--high-contrast' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <div className="kiosk-shell">
-      {/* Cabeçalho Limpo do Terminal */}
+    <div className={shellClasses}>
+      {/* Cabeçalho Minimalista (altura máxima 64px) */}
       <TerminalHeader
         terminalStatus={terminalStatus}
+        language={language}
+        onChangeLanguage={setLanguage}
+        largeFont={largeFont}
+        onToggleLargeFont={() => setLargeFont((v) => !v)}
+        highContrast={highContrast}
+        onToggleHighContrast={() => setHighContrast((v) => !v)}
         soundEnabled={soundEnabled}
         onToggleSound={handleToggleSound}
+        onRequestAssistance={handleRequestAssistance}
         onResetDemo={handleResetDemo}
         onStartEmpty={handleStartEmpty}
         onTriggerWeightAlert={handleTriggerWeightAlert}
@@ -307,28 +336,39 @@ export default function App() {
         onOpenGuide={() => setIsGuideModalOpen(true)}
       />
 
-      {/* Tela Principal Touchscreen Horizontal */}
-      <main className="terminal-main-screen">
-        {/* Coluna Esquerda: Lista de Compra Ativa + Histórico de Cancelados */}
-        <div className="terminal-left-column">
+      {/* Grid Assimétrico de 2 Colunas (65% Esquerda / 35% Direita) com bastante respiro */}
+      <main className="pos-workspace">
+        <div className="pos-workspace__left">
           <ProductList
             items={cartItems}
-            selectedInstanceId={selectedInstanceId}
-            onSelectItem={setSelectedInstanceId}
-            onRequestCancelItem={handleRequestCancelItem}
+            language={language}
+            scannerActive={scannerActive}
             lastScannedId={lastScannedId}
+            onScanProduct={handleScanProduct}
+            onIncrementItem={handleIncrementItem}
+            onRequestCancelItem={handleRequestCancelItem}
           />
 
-          <CanceledHistory
-            canceledItems={canceledHistory}
+          <PhysicalZones
+            cartItems={cartItems}
+            canceledTrayItems={canceledTrayItems}
+            canceledHistory={canceledHistory}
             pendingTrayItem={pendingTrayItem}
+            isModalOpen={isAnyModalOpen}
+            language={language}
+            onConfirmPlaceInTray={handlePlaceInTrayAndContinue}
           />
         </div>
 
-        {/* Coluna Direita: Total Atualizado + Botão Fixo "Cancelar produto" + Finalizar */}
         <CheckoutSummary
           items={cartItems}
           canceledItems={canceledHistory}
+          bagCount={bagCount}
+          onChangeBagCount={setBagCount}
+          cpf={cpf}
+          onOpenCpfModal={() => setIsCpfModalOpen(true)}
+          onClearCpf={() => setCpf('')}
+          language={language}
           onOpenFixedCancelModal={handleOpenFixedCancelModal}
           onOpenPaymentModal={() => setIsPaymentModalOpen(true)}
           onRequestAssistance={handleRequestAssistance}
@@ -336,18 +376,7 @@ export default function App() {
         />
       </main>
 
-      {/* Ambiente Físico: 1. Leitor/Adição | 2. Área de Ensacamento (Peso) | 3. Bandeja de Produtos Cancelados */}
-      <PhysicalZones
-        cartItems={cartItems}
-        canceledTrayItems={canceledTrayItems}
-        pendingTrayItem={pendingTrayItem}
-        isModalOpen={isAnyModalOpen}
-        scannerActive={scannerActive}
-        onScanProduct={handleScanProduct}
-        onConfirmPlaceInTray={handlePlaceInTrayAndContinue}
-      />
-
-      {/* Modal Opção B: Seleção de Produto a Cancelar */}
+      {/* Modais Minimalistas */}
       <CancelSelectionModal
         isOpen={isFixedCancelModalOpen}
         items={cartItems}
@@ -355,7 +384,6 @@ export default function App() {
         onSelectProductToCancel={handleRequestCancelItem}
       />
 
-      {/* Modal de Confirmação: Escolha de Quantidade, Valor a Descontar, Novo Total e Voltar */}
       <CancelConfirmationModal
         item={confirmationTarget?.item || null}
         method={confirmationTarget?.method || 'OptionA'}
@@ -365,7 +393,6 @@ export default function App() {
         onConfirmCancel={handleConfirmCancel}
       />
 
-      {/* Modal de Transição Física Limpa: Orientação para colocar na Bandeja de Produtos Cancelados */}
       <CancelSuccessModal
         canceledItem={justCanceledItem}
         newTotal={totalAmount}
@@ -373,22 +400,28 @@ export default function App() {
         onSimulateForgotTray={handleSimulateForgotTray}
       />
 
-      {/* Modal de Exceções (Funcionário) */}
+      <CpfModal
+        isOpen={isCpfModalOpen}
+        initialCpf={cpf}
+        onClose={() => setIsCpfModalOpen(false)}
+        onSaveCpf={setCpf}
+      />
+
       <AssistanceModal
         exception={activeException}
         onResolveByEmployee={handleResolveException}
       />
 
-      {/* Modal de Resumo Final Transparente */}
       <PaymentModal
         isOpen={isPaymentModalOpen}
         items={cartItems}
         canceledItems={canceledHistory}
+        bagCount={bagCount}
+        cpf={cpf}
         onClose={() => setIsPaymentModalOpen(false)}
         onFinishAndReset={handleResetDemo}
       />
 
-      {/* Modal com Roteiro de Demonstração IHC */}
       <DemoGuideModal
         isOpen={isGuideModalOpen}
         onClose={() => setIsGuideModalOpen(false)}

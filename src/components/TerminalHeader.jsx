@@ -1,150 +1,261 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
-  ShoppingBag,
+  Accessibility,
+  Globe,
+  HelpCircle,
+  SlidersHorizontal,
   Volume2,
   VolumeX,
   RotateCcw,
+  PlayCircle,
   AlertTriangle,
   ShieldAlert,
-  PlayCircle,
-  SlidersHorizontal,
   Sparkles,
+  Check,
 } from 'lucide-react';
+import { UI_STRINGS } from '../data/i18n';
 
 export default function TerminalHeader({
   terminalStatus,
+  language,
+  onChangeLanguage,
+  largeFont,
+  onToggleLargeFont,
+  highContrast,
+  onToggleHighContrast,
   soundEnabled,
   onToggleSound,
+  onRequestAssistance,
   onResetDemo,
   onStartEmpty,
   onTriggerWeightAlert,
   onTriggerSecurityBlock,
   onOpenGuide,
 }) {
-  const [showSimMenu, setShowSimMenu] = useState(false);
+  const [openMenu, setOpenMenu] = useState(null); // 'a11y' | 'lang' | 'sim' | null
+  const menuRef = useRef(null);
 
-  const statusConfig = {
-    normal: {
-      label: 'Operação Normal • Passe os produtos ou gerencie sua compra',
-      badgeClass: 'status-badge--normal',
-    },
-    awaiting_tray: {
-      label: 'Ação Física Pendente: Coloque o item removido na Bandeja de Cancelados',
-      badgeClass: 'status-badge--warning',
-    },
-    assistance_needed: {
-      label: 'Terminal Pausado • Aguardando Conferência de Funcionário',
-      badgeClass: 'status-badge--danger',
-    },
+  const t = UI_STRINGS[language] || UI_STRINGS['pt-BR'];
+
+  useEffect(() => {
+    function handleOutsideClick(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setOpenMenu(null);
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  const toggleMenu = (name) => {
+    setOpenMenu((prev) => (prev === name ? null : name));
   };
 
-  const currentStatus = statusConfig[terminalStatus] || statusConfig.normal;
-
   return (
-    <header className="terminal-header">
-      <div className="terminal-header__brand">
-        <div className="brand-logo" aria-hidden="true">
-          <ShoppingBag size={24} strokeWidth={2.3} />
-        </div>
-        <div className="brand-text">
-          <div className="brand-title-row">
-            <h1 className="brand-name">Supermercado Horizonte</h1>
-            <span className="terminal-id-badge">CAIXA 04 • AUTOATENDIMENTO</span>
+    <header className="clean-header">
+      <div className="clean-header__inner">
+        {/* Logotipo Discreto à Esquerda */}
+        <div className="clean-brand">
+          <div className="clean-brand__mark" aria-hidden="true">
+            <span className="clean-brand__horizon" />
           </div>
-          <p className="brand-subtitle">
-            Redesign de Cancelamento Autônomo — Visibilidade, Prevenção de Erros e Controle (IHC)
-          </p>
-        </div>
-      </div>
+          <div className="clean-brand__text">
+            <span className="clean-brand__name">Supermercado Horizonte</span>
+            <span className="clean-brand__divider" aria-hidden="true">
+              •
+            </span>
+            <span className="clean-brand__lane">{t.terminalLabel}</span>
+          </div>
 
-      <div className="terminal-header__status">
-        <div className={`status-badge ${currentStatus.badgeClass}`} role="status">
-          <span className="status-dot" />
-          <span>{currentStatus.label}</span>
-        </div>
-      </div>
-
-      <div className="terminal-header__controls">
-        <button
-          type="button"
-          className="header-ctrl-btn"
-          onClick={onResetDemo}
-          title="Restaurar compra inicial de demonstração"
-        >
-          <RotateCcw size={16} />
-          <span>Reiniciar Compra</span>
-        </button>
-
-        <div className="sim-dropdown-wrapper">
-          <button
-            type="button"
-            className={`header-ctrl-btn ${showSimMenu ? 'header-ctrl-btn--active' : ''}`}
-            onClick={() => setShowSimMenu((v) => !v)}
-            aria-expanded={showSimMenu}
-          >
-            <SlidersHorizontal size={16} />
-            <span>Cenários IHC</span>
-          </button>
-
-          {showSimMenu && (
-            <div className="sim-dropdown-menu" role="menu">
-              <button
-                type="button"
-                className="sim-dropdown-item"
-                onClick={() => {
-                  onOpenGuide();
-                  setShowSimMenu(false);
-                }}
-              >
-                <Sparkles size={16} />
-                <span>Roteiro de Demonstração IHC</span>
-              </button>
-              <button
-                type="button"
-                className="sim-dropdown-item"
-                onClick={() => {
-                  onStartEmpty();
-                  setShowSimMenu(false);
-                }}
-              >
-                <PlayCircle size={16} />
-                <span>Iniciar Compra com Carrinho Vazio</span>
-              </button>
-              <button
-                type="button"
-                className="sim-dropdown-item sim-dropdown-item--warn"
-                onClick={() => {
-                  onTriggerWeightAlert();
-                  setShowSimMenu(false);
-                }}
-              >
-                <AlertTriangle size={16} />
-                <span>Simular Divergência de Peso na Balança</span>
-              </button>
-              <button
-                type="button"
-                className="sim-dropdown-item sim-dropdown-item--danger"
-                onClick={() => {
-                  onTriggerSecurityBlock();
-                  setShowSimMenu(false);
-                }}
-              >
-                <ShieldAlert size={16} />
-                <span>Simular Bloqueio de Segurança (Funcionário)</span>
-              </button>
-            </div>
+          {terminalStatus !== 'normal' && (
+            <span
+              className={`clean-status-pill ${
+                terminalStatus === 'assistance_needed'
+                  ? 'clean-status-pill--alert'
+                  : 'clean-status-pill--pending'
+              }`}
+              role="status"
+            >
+              <span className="clean-status-pill__dot" />
+              {terminalStatus === 'assistance_needed'
+                ? 'Aguardando atendente'
+                : 'Devolução na bandeja pendente'}
+            </span>
           )}
         </div>
 
-        <button
-          type="button"
-          className="header-ctrl-btn header-ctrl-btn--icon"
-          onClick={onToggleSound}
-          aria-label={soundEnabled ? 'Desativar som do caixa' : 'Ativar som do caixa'}
-          title={soundEnabled ? 'Som do leitor ativado' : 'Som do leitor desativado'}
-        >
-          {soundEnabled ? <Volume2 size={19} /> : <VolumeX size={19} />}
-        </button>
+        {/* Ações Minimalistas à Direita: Simulador IHC discreto, Acessibilidade, Idioma e Ajuda */}
+        <div className="clean-header__actions" ref={menuRef}>
+          {/* Menu Discreto de Cenários IHC (para demonstração acadêmica sem poluir o PDV) */}
+          <div className="clean-popover-anchor">
+            <button
+              type="button"
+              className={`btn-header-icon ${openMenu === 'sim' ? 'is-active' : ''}`}
+              onClick={() => toggleMenu('sim')}
+              aria-expanded={openMenu === 'sim'}
+              aria-label="Cenários de simulação IHC"
+              title="Cenários de simulação IHC"
+            >
+              <SlidersHorizontal size={19} strokeWidth={1.8} />
+            </button>
+
+            {openMenu === 'sim' && (
+              <div className="clean-popover" role="menu">
+                <div className="clean-popover__label">Demonstração & IHC</div>
+                <button
+                  type="button"
+                  className="clean-popover__item"
+                  onClick={() => {
+                    onOpenGuide();
+                    setOpenMenu(null);
+                  }}
+                >
+                  <Sparkles size={16} />
+                  <span>Roteiro de avaliação IHC</span>
+                </button>
+                <button
+                  type="button"
+                  className="clean-popover__item"
+                  onClick={() => {
+                    onResetDemo();
+                    setOpenMenu(null);
+                  }}
+                >
+                  <RotateCcw size={16} />
+                  <span>Restaurar compra exemplo</span>
+                </button>
+                <button
+                  type="button"
+                  className="clean-popover__item"
+                  onClick={() => {
+                    onStartEmpty();
+                    setOpenMenu(null);
+                  }}
+                >
+                  <PlayCircle size={16} />
+                  <span>Iniciar sacola vazia</span>
+                </button>
+                <div className="clean-popover__sep" />
+                <button
+                  type="button"
+                  className="clean-popover__item"
+                  onClick={() => {
+                    onTriggerWeightAlert();
+                    setOpenMenu(null);
+                  }}
+                >
+                  <AlertTriangle size={16} />
+                  <span>Simular divergência de peso</span>
+                </button>
+                <button
+                  type="button"
+                  className="clean-popover__item"
+                  onClick={() => {
+                    onTriggerSecurityBlock();
+                    setOpenMenu(null);
+                  }}
+                >
+                  <ShieldAlert size={16} />
+                  <span>Simular bloqueio de segurança</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Acessibilidade (Contraste / Fonte / Som) */}
+          <div className="clean-popover-anchor">
+            <button
+              type="button"
+              className={`btn-header-icon ${
+                openMenu === 'a11y' || largeFont || highContrast ? 'is-active' : ''
+              }`}
+              onClick={() => toggleMenu('a11y')}
+              aria-expanded={openMenu === 'a11y'}
+              aria-label="Acessibilidade: contraste, tamanho da fonte e áudio"
+              title="Acessibilidade"
+            >
+              <Accessibility size={20} strokeWidth={1.8} />
+            </button>
+
+            {openMenu === 'a11y' && (
+              <div className="clean-popover" role="menu">
+                <div className="clean-popover__label">Acessibilidade</div>
+                <button
+                  type="button"
+                  className="clean-popover__item clean-popover__item--check"
+                  onClick={onToggleLargeFont}
+                >
+                  <span>Fonte ampliada (A+)</span>
+                  {largeFont && <Check size={16} />}
+                </button>
+                <button
+                  type="button"
+                  className="clean-popover__item clean-popover__item--check"
+                  onClick={onToggleHighContrast}
+                >
+                  <span>Alto contraste</span>
+                  {highContrast && <Check size={16} />}
+                </button>
+                <button
+                  type="button"
+                  className="clean-popover__item clean-popover__item--check"
+                  onClick={onToggleSound}
+                >
+                  <span className="inline-icon-label">
+                    {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+                    Sons do leitor óptico
+                  </span>
+                  {soundEnabled && <Check size={16} />}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Idioma */}
+          <div className="clean-popover-anchor">
+            <button
+              type="button"
+              className={`btn-header-ghost ${openMenu === 'lang' ? 'is-active' : ''}`}
+              onClick={() => toggleMenu('lang')}
+              aria-expanded={openMenu === 'lang'}
+              aria-label="Selecionar idioma"
+              title="Idioma"
+            >
+              <Globe size={18} strokeWidth={1.8} />
+              <span>{t.langCode}</span>
+            </button>
+
+            {openMenu === 'lang' && (
+              <div className="clean-popover clean-popover--narrow" role="menu">
+                <div className="clean-popover__label">Idioma</div>
+                {Object.entries(UI_STRINGS).map(([key, val]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className="clean-popover__item clean-popover__item--check"
+                    onClick={() => {
+                      onChangeLanguage(key);
+                      setOpenMenu(null);
+                    }}
+                  >
+                    <span>{val.langName}</span>
+                    {language === key && <Check size={16} />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Ajuda / Chamar Atendente */}
+          <button
+            type="button"
+            className="btn-header-ghost btn-header-ghost--assist"
+            onClick={onRequestAssistance}
+          >
+            <HelpCircle size={18} strokeWidth={1.8} />
+            <span>{t.helpBtn}</span>
+          </button>
+        </div>
       </div>
     </header>
   );
